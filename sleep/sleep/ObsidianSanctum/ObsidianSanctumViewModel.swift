@@ -30,10 +30,13 @@ final class ObsidianSanctumViewModel: ObservableObject {
     @Published var showAvatarBuilder: Bool = false
     @Published var showShareCard: Bool = false
     @Published var showDataVault: Bool = false
+    @Published var showSettings: Bool = false
     @Published var showResetConfirm: Bool = false
     @Published var showExportSuccess: Bool = false
     @Published var showImportPicker: Bool = false
     @Published var showAliasEditor: Bool = false
+    
+    @Published var notificationSettings: AurumNotificationSettings = .default
     
     // MARK: - Avatar Builder State
     
@@ -63,6 +66,8 @@ final class ObsidianSanctumViewModel: ObservableObject {
     // MARK: - Bind Presenter → ViewModel
     
     private func bindPresenter() {
+        notificationSettings = VaultStateEngine.shared.notificationSettings
+        
         presenter.$profile
             .receive(on: DispatchQueue.main)
             .sink { [weak self] profile in
@@ -158,6 +163,21 @@ final class ObsidianSanctumViewModel: ObservableObject {
     }
     
     // MARK: - Data Vault
+    
+    func tapSettings() {
+        notificationSettings = VaultStateEngine.shared.notificationSettings
+        Task {
+            _ = await AurumNotificationManager.shared.requestPermission()
+            await MainActor.run {
+                showSettings = true
+            }
+        }
+    }
+    
+    func saveNotificationSettings() {
+        VaultStateEngine.shared.notificationSettings = notificationSettings
+        AurumNotificationManager.shared.applySettings(notificationSettings, streakDays: presenter.profile.currentStreak)
+    }
     
     func tapDataVault() {
         showDataVault = true

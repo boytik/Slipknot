@@ -129,7 +129,7 @@ struct RitualChamberHeader: View {
                     .foregroundColor(.softIvory)
                 
                 Text(summary)
-                    .font(AurumFont.captionGlyph())
+                    .font(AurumFont.bodyEssence())
                     .foregroundColor(.ashVeil)
             }
             
@@ -174,14 +174,14 @@ struct RitualWeeklyTimeline: View {
                         
                         // Count
                         Text("\(point.count)")
-                            .font(AurumFont.microGlyph())
+                            .font(AurumFont.captionGlyph())
                             .foregroundColor(
                                 point.count > 0 ? .liquidGold : .ashVeil
                             )
                         
                         // Day label
                         Text(point.dayLabel)
-                            .font(AurumFont.microGlyph())
+                            .font(AurumFont.captionGlyph())
                             .foregroundColor(.ashVeil)
                     }
                     .frame(maxWidth: .infinity)
@@ -246,10 +246,10 @@ struct RitualCard: View {
             // Top row: tier + menu
             HStack {
                 Text(state.tierColor.primary)
-                    .font(.system(size: 14))
+                    .font(.system(size: 18))
                 
                 Text(state.tierLabel)
-                    .font(AurumFont.microGlyph())
+                    .font(AurumFont.captionGlyph())
                     .foregroundColor(.ashVeil)
                 
                 Spacer()
@@ -263,26 +263,26 @@ struct RitualCard: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 14))
+                        .font(.system(size: 18))
                         .foregroundColor(.ashVeil)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 32)
                 }
             }
             
             // Title
             Text(ritual.title)
-                .font(AurumFont.bodyEssenceBold())
+                .font(AurumFont.headlinePulse())
                 .foregroundColor(.softIvory)
                 .lineLimit(2)
             
             // Info row
             HStack(spacing: 12) {
                 Label(durationText, systemImage: "clock")
-                    .font(AurumFont.microGlyph())
+                    .font(AurumFont.captionGlyph())
                     .foregroundColor(.ashVeil)
                 
                 Text(state.effectiveXPDisplay)
-                    .font(AurumFont.microGlyph())
+                    .font(AurumFont.captionGlyph())
                     .foregroundColor(.liquidGold)
             }
             
@@ -290,11 +290,11 @@ struct RitualCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 EssenceProgressBar(
                     progress: state.progressToAura,
-                    height: 4
+                    height: 5
                 )
                 
                 Text(auraText)
-                    .font(AurumFont.microGlyph())
+                    .font(AurumFont.captionGlyph())
                     .foregroundColor(
                         ritual.hasUnlockedAura ? .liquidGold : .ashVeil
                     )
@@ -302,10 +302,10 @@ struct RitualCard: View {
             
             // Frequency
             Text(ritual.frequency.rawValue)
-                .font(AurumFont.microGlyph())
+                .font(AurumFont.captionGlyph())
                 .foregroundColor(.obsidianDepth)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
                 .background(Color.ashVeil.opacity(0.3))
                 .cornerRadius(6)
             
@@ -318,11 +318,11 @@ struct RitualCard: View {
                     
                     if state.isCompletedToday {
                         Label("Done Today", systemImage: "checkmark.circle.fill")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.bodyEssenceBold())
                             .foregroundColor(.vitalGreen)
                     } else {
                         Label("Complete", systemImage: "bolt.fill")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.bodyEssenceBold())
                             .foregroundColor(.obsidianDepth)
                     }
                     
@@ -331,7 +331,7 @@ struct RitualCard: View {
                 .padding(.vertical, 8)
                 .background(
                     state.isCompletedToday
-                        ? Color.vitalGreen.opacity(0.15)
+                        ? LinearGradient(colors: [Color.vitalGreen.opacity(0.15)], startPoint: .leading, endPoint: .trailing)
                         : AurumGradients.goldShimmer
                 )
                 .cornerRadius(8)
@@ -374,27 +374,28 @@ struct RitualBuilderSheet: View {
                 VStack(spacing: 24) {
                     // Header
                     Text(mode == .create ? "New Ritual" : "Edit Ritual")
-                        .font(AurumFont.headlinePulse())
+                        .font(AurumFont.displayLarge())
                         .foregroundColor(.softIvory)
                         .padding(.top, 20)
                     
                     // Title input
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Ritual Name")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.headlinePulse())
                             .foregroundColor(.ashVeil)
                         
                         AurumTextField(
                             placeholder: "e.g. Morning Meditation",
                             text: $title,
-                            icon: "sparkles"
+                            icon: "sparkles",
+                            font: AurumFont.headlinePulse()
                         )
                     }
                     
                     // Duration
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Duration")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.headlinePulse())
                             .foregroundColor(.ashVeil)
                         
                         HStack(spacing: 8) {
@@ -403,12 +404,12 @@ struct RitualBuilderSheet: View {
                                     duration = mins
                                 } label: {
                                     Text(durationLabel(mins))
-                                        .font(AurumFont.microGlyph())
+                                        .font(AurumFont.bodyEssence())
                                         .foregroundColor(
                                             duration == mins ? .obsidianDepth : .softIvory
                                         )
                                         .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
+                                        .padding(.vertical, 12)
                                         .background(
                                             duration == mins
                                                 ? AurumGradients.goldShimmer
@@ -426,9 +427,9 @@ struct RitualBuilderSheet: View {
                     }
                     
                     // Frequency
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Frequency")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.headlinePulse())
                             .foregroundColor(.ashVeil)
                         
                         HStack(spacing: 8) {
@@ -437,12 +438,12 @@ struct RitualBuilderSheet: View {
                                     frequency = cadence
                                 } label: {
                                     Text(cadence.rawValue)
-                                        .font(AurumFont.microGlyph())
+                                        .font(AurumFont.bodyEssence())
                                         .foregroundColor(
                                             frequency == cadence ? .obsidianDepth : .softIvory
                                         )
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 10)
                                         .background(
                                             frequency == cadence
                                                 ? AurumGradients.goldShimmer
@@ -460,9 +461,9 @@ struct RitualBuilderSheet: View {
                     }
                     
                     // Aura Tier
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Aura Tier")
-                            .font(AurumFont.captionGlyph())
+                            .font(AurumFont.headlinePulse())
                             .foregroundColor(.ashVeil)
                         
                         HStack(spacing: 12) {
@@ -470,22 +471,22 @@ struct RitualBuilderSheet: View {
                                 Button {
                                     tier = t
                                 } label: {
-                                    VStack(spacing: 6) {
+                                    VStack(spacing: 8) {
                                         Text(tierEmoji(t))
-                                            .font(.system(size: 24))
+                                            .font(.system(size: 32))
                                         
                                         Text(t.rawValue)
-                                            .font(AurumFont.microGlyph())
+                                            .font(AurumFont.bodyEssence())
                                             .foregroundColor(
                                                 tier == t ? .liquidGold : .ashVeil
                                             )
                                         
                                         Text("×\(String(format: "%.1f", t.multiplier))")
-                                            .font(AurumFont.microGlyph())
+                                            .font(AurumFont.bodyEssence())
                                             .foregroundColor(.ashVeil)
                                     }
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
+                                    .padding(.vertical, 14)
                                     .background(
                                         tier == t
                                             ? Color.liquidGold.opacity(0.12)
@@ -511,7 +512,9 @@ struct RitualBuilderSheet: View {
                         value: $reward,
                         range: 5...100,
                         step: 5,
-                        unit: "XP"
+                        unit: "XP",
+                        titleFont: AurumFont.headlinePulse(),
+                        valueFont: .system(size: 24, weight: .bold, design: .monospaced)
                     )
                     
                     Spacer(minLength: 20)
@@ -523,6 +526,7 @@ struct RitualBuilderSheet: View {
                         onConfirm()
                         dismiss()
                     }
+                    .font(AurumFont.headlinePulse())
                     .buttonStyle(AurumGoldButtonStyle())
                     .disabled(!isValid)
                     .opacity(isValid ? 1.0 : 0.4)
@@ -531,7 +535,7 @@ struct RitualBuilderSheet: View {
                     Button("Cancel") {
                         dismiss()
                     }
-                    .font(AurumFont.bodyEssence())
+                    .font(AurumFont.headlinePulse())
                     .foregroundColor(.ashVeil)
                     .padding(.bottom, 24)
                 }
@@ -551,15 +555,15 @@ struct RitualCompletionToast: View {
         VStack {
             HStack(spacing: 12) {
                 Text("⚡")
-                    .font(.system(size: 24))
+                    .font(.system(size: 32))
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ritual Complete!")
-                        .font(AurumFont.bodyEssenceBold())
+                        .font(AurumFont.headlinePulse())
                         .foregroundColor(.softIvory)
                     
                     Text(name)
-                        .font(AurumFont.captionGlyph())
+                        .font(AurumFont.bodyEssence())
                         .foregroundColor(.liquidGold)
                 }
                 

@@ -197,14 +197,61 @@ struct DailyPulseLog: Codable, Identifiable {
     var id: UUID
     var date: String // "yyyy-MM-dd"
     var sleepHours: Double?
+    var sleepBedTime: Date?   // When user went to bed
+    var sleepWakeTime: Date?  // When user woke up
+    var sleepQuality: Int?    // 1-5 stars
     var focusMinutes: Int
     var energyPointsEarned: Int
     var ritualsCompleted: [UUID]
     var reflectionNote: String?
     var bonusClaimed: Bool
     
+    enum CodingKeys: String, CodingKey {
+        case id, date, sleepHours, focusMinutes, energyPointsEarned, ritualsCompleted, reflectionNote, bonusClaimed
+        case sleepBedTime, sleepWakeTime, sleepQuality
+    }
+    
+    init(id: UUID, date: String, sleepHours: Double?, sleepBedTime: Date?, sleepWakeTime: Date?, sleepQuality: Int?,
+         focusMinutes: Int, energyPointsEarned: Int, ritualsCompleted: [UUID], reflectionNote: String?, bonusClaimed: Bool) {
+        self.id = id
+        self.date = date
+        self.sleepHours = sleepHours
+        self.sleepBedTime = sleepBedTime
+        self.sleepWakeTime = sleepWakeTime
+        self.sleepQuality = sleepQuality
+        self.focusMinutes = focusMinutes
+        self.energyPointsEarned = energyPointsEarned
+        self.ritualsCompleted = ritualsCompleted
+        self.reflectionNote = reflectionNote
+        self.bonusClaimed = bonusClaimed
+    }
+    
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(String.self, forKey: .date)
+        sleepHours = try c.decodeIfPresent(Double.self, forKey: .sleepHours)
+        sleepBedTime = try c.decodeIfPresent(Date.self, forKey: .sleepBedTime)
+        sleepWakeTime = try c.decodeIfPresent(Date.self, forKey: .sleepWakeTime)
+        sleepQuality = try c.decodeIfPresent(Int.self, forKey: .sleepQuality)
+        focusMinutes = try c.decodeIfPresent(Int.self, forKey: .focusMinutes) ?? 0
+        energyPointsEarned = try c.decodeIfPresent(Int.self, forKey: .energyPointsEarned) ?? 0
+        ritualsCompleted = try c.decodeIfPresent([UUID].self, forKey: .ritualsCompleted) ?? []
+        reflectionNote = try c.decodeIfPresent(String.self, forKey: .reflectionNote)
+        bonusClaimed = try c.decodeIfPresent(Bool.self, forKey: .bonusClaimed) ?? false
+    }
+    
+    /// Computed sleep hours from bed/wake times if available
+    var effectiveSleepHours: Double? {
+        if let bed = sleepBedTime, let wake = sleepWakeTime {
+            let interval = wake.timeIntervalSince(bed)
+            return max(0, min(14, interval / 3600.0))
+        }
+        return sleepHours
+    }
+    
     var completionRatio: Double {
-        let sleepScore = (sleepHours ?? 0) > 0 ? 0.33 : 0.0
+        let sleepScore = (effectiveSleepHours ?? sleepHours ?? 0) > 0 ? 0.33 : 0.0
         let focusScore = focusMinutes > 0 ? 0.33 : 0.0
         let ritualScore = ritualsCompleted.isEmpty ? 0.0 : 0.34
         return sleepScore + focusScore + ritualScore
@@ -215,6 +262,9 @@ struct DailyPulseLog: Codable, Identifiable {
             id: UUID(),
             date: date,
             sleepHours: nil,
+            sleepBedTime: nil,
+            sleepWakeTime: nil,
+            sleepQuality: nil,
             focusMinutes: 0,
             energyPointsEarned: 0,
             ritualsCompleted: [],
@@ -235,23 +285,93 @@ struct WeeklyPulseSummary: Codable {
     var streakDays: Int
 }
 
+// MARK: - Notification Settings
+
+struct AurumNotificationSettings: Codable {
+    var morningReminderEnabled: Bool
+    var morningReminderHour: Int
+    var morningReminderMinute: Int
+    var eveningSleepReminderEnabled: Bool
+    var eveningReminderHour: Int
+    var eveningReminderMinute: Int
+    var streakWarningEnabled: Bool
+    var streakWarningHour: Int
+    var streakWarningMinute: Int
+    
+    static var `default`: AurumNotificationSettings {
+        AurumNotificationSettings(
+            morningReminderEnabled: false,
+            morningReminderHour: 8,
+            morningReminderMinute: 0,
+            eveningSleepReminderEnabled: false,
+            eveningReminderHour: 21,
+            eveningReminderMinute: 0,
+            streakWarningEnabled: false,
+            streakWarningHour: 18,
+            streakWarningMinute: 0
+        )
+    }
+}
+
 // MARK: - Aurum Vault (Root Container)
 
 struct AurumVault: Codable {
     var profile: VitalEssenceProfile
     var rituals: [RitualGlyph]
     var dailyLogs: [DailyPulseLog]
+    var notificationSettings: AurumNotificationSettings
     var onboardingComplete: Bool
     var vaultVersion: Int
+    
+    enum CodingKeys: String, CodingKey {
+        case profile, rituals, dailyLogs, onboardingComplete, vaultVersion
+        case notificationSettings
+    }
+    
+    init(profile: VitalEssenceProfile, rituals: [RitualGlyph], dailyLogs: [DailyPulseLog],
+         notificationSettings: AurumNotificationSettings, onboardingComplete: Bool, vaultVersion: Int) {
+        self.profile = profile
+        self.rituals = rituals
+        self.dailyLogs = dailyLogs
+        self.notificationSettings = notificationSettings
+        self.onboardingComplete = onboardingComplete
+        self.vaultVersion = vaultVersion
+    }
+    
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try c.decode(VitalEssenceProfile.self, forKey: .profile)
+        rituals = try c.decode([RitualGlyph].self, forKey: .rituals)
+        dailyLogs = try c.decode([DailyPulseLog].self, forKey: .dailyLogs)
+        notificationSettings = try c.decodeIfPresent(AurumNotificationSettings.self, forKey: .notificationSettings)
+            ?? .default
+        onboardingComplete = try c.decode(Bool.self, forKey: .onboardingComplete)
+        vaultVersion = try c.decodeIfPresent(Int.self, forKey: .vaultVersion) ?? 1
+    }
     
     static var genesisVault: AurumVault {
         AurumVault(
             profile: .genesisProfile,
             rituals: [],
             dailyLogs: [],
+            notificationSettings: .default,
             onboardingComplete: false,
-            vaultVersion: 1
+            vaultVersion: 2
         )
+    }
+}
+
+// MARK: - Sleep Chart Data Point
+
+struct SleepChartPoint: Identifiable {
+    let id: String
+    let dayLabel: String
+    let hours: Double
+    let maxHours: Double
+    
+    var fillRatio: Double {
+        guard maxHours > 0 else { return 0 }
+        return min(Double(hours) / maxHours, 1.0)
     }
 }
 

@@ -47,6 +47,7 @@ struct ObsidianSanctumView: View {
                     
                     SanctumActionList(
                         onShare: { viewModel.tapShareCard() },
+                        onSettings: { viewModel.tapSettings() },
                         onDataVault: { viewModel.tapDataVault() }
                     )
                     
@@ -87,6 +88,15 @@ struct ObsidianSanctumView: View {
             SanctumShareCardSheet(data: viewModel.shareCardData)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        // Settings Sheet
+        .sheet(isPresented: $viewModel.showSettings) {
+            SanctumSettingsSheet(
+                notificationSettings: $viewModel.notificationSettings,
+                onSave: viewModel.saveNotificationSettings
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         // Data Vault Sheet
         .sheet(isPresented: $viewModel.showDataVault) {
@@ -162,21 +172,21 @@ struct SanctumAvatarCard: View {
     
     var body: some View {
         VStack(spacing: 16) {
-            // Avatar circle with glow
+            // Avatar with frame shape
             ZStack {
                 // Outer glow
-                Circle()
+                AuraFrameShape(frame: frame)
                     .fill(glowColor.opacity(glowPulse ? 0.25 : 0.1))
                     .frame(width: 120, height: 120)
                     .blur(radius: 16)
                 
                 // Frame ring
-                Circle()
+                AuraFrameShape(frame: frame)
                     .stroke(glowColor.opacity(0.6), lineWidth: 3)
                     .frame(width: 96, height: 96)
                 
                 // Inner fill
-                Circle()
+                AuraFrameShape(frame: frame)
                     .fill(Color.mutedAura.opacity(0.6))
                     .frame(width: 88, height: 88)
                 
@@ -313,6 +323,7 @@ struct SanctumStatsGrid: View {
 struct SanctumActionList: View {
     
     let onShare: () -> Void
+    let onSettings: () -> Void
     let onDataVault: () -> Void
     
     var body: some View {
@@ -325,12 +336,144 @@ struct SanctumActionList: View {
             )
             
             QuickActionPulseButton(
+                icon: "🔔",
+                title: "Notifications",
+                subtitle: "Reminders for rituals and sleep",
+                action: onSettings
+            )
+            
+            QuickActionPulseButton(
                 icon: "🗄️",
                 title: "Data Vault",
                 subtitle: "Export, import, or reset data",
                 action: onDataVault
             )
         }
+    }
+}
+
+// MARK: - Settings Sheet
+
+struct SanctumSettingsSheet: View {
+    
+    @Binding var notificationSettings: AurumNotificationSettings
+    let onSave: () -> Void
+    
+    @Environment(\.dismiss) private var dismiss
+    
+    var body: some View {
+        ZStack {
+            Color.midnightCarbon.ignoresSafeArea()
+            
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 24) {
+                    Text("Notifications")
+                        .font(AurumFont.headlinePulse())
+                        .foregroundColor(.softIvory)
+                        .padding(.top, 20)
+                    
+                    Text("Stay on track with gentle reminders")
+                        .font(AurumFont.captionGlyph())
+                        .foregroundColor(.ashVeil)
+                    
+                    // Morning reminder
+                    SanctumNotificationToggle(
+                        title: "Morning Reminder",
+                        subtitle: "Start your day",
+                        isOn: $notificationSettings.morningReminderEnabled,
+                        hour: $notificationSettings.morningReminderHour,
+                        minute: $notificationSettings.morningReminderMinute
+                    )
+                    
+                    // Evening sleep reminder
+                    SanctumNotificationToggle(
+                        title: "Log Sleep Reminder",
+                        subtitle: "Record your sleep",
+                        isOn: $notificationSettings.eveningSleepReminderEnabled,
+                        hour: $notificationSettings.eveningReminderHour,
+                        minute: $notificationSettings.eveningReminderMinute
+                    )
+                    
+                    // Streak warning
+                    SanctumNotificationToggle(
+                        title: "Streak Warning",
+                        subtitle: "Don't lose your streak!",
+                        isOn: $notificationSettings.streakWarningEnabled,
+                        hour: $notificationSettings.streakWarningHour,
+                        minute: $notificationSettings.streakWarningMinute
+                    )
+                    
+                    Spacer(minLength: 40)
+                    
+                    Button("Save") {
+                        onSave()
+                        dismiss()
+                    }
+                    .buttonStyle(AurumGoldButtonStyle())
+                    
+                    Button("Cancel") { dismiss() }
+                        .font(AurumFont.bodyEssence())
+                        .foregroundColor(.ashVeil)
+                        .padding(.bottom, 32)
+                }
+                .padding(.horizontal, 24)
+            }
+        }
+    }
+}
+
+// MARK: - Notification Toggle Row
+
+struct SanctumNotificationToggle: View {
+    
+    let title: String
+    let subtitle: String
+    @Binding var isOn: Bool
+    @Binding var hour: Int
+    @Binding var minute: Int
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(AurumFont.bodyEssenceBold())
+                        .foregroundColor(.softIvory)
+                    
+                    Text(subtitle)
+                        .font(AurumFont.microGlyph())
+                        .foregroundColor(.ashVeil)
+                }
+                
+                Spacer()
+                
+                Toggle("", isOn: $isOn)
+                    .labelsHidden()
+                    .tint(.liquidGold)
+            }
+            
+            if isOn {
+                HStack(spacing: 12) {
+                    Picker("Hour", selection: $hour) {
+                        ForEach(0..<24, id: \.self) { h in
+                            Text("\(h):00").tag(h)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.liquidGold)
+                    
+                    Picker("Minute", selection: $minute) {
+                        ForEach([0, 15, 30, 45], id: \.self) { m in
+                            Text(String(format: ":%02d", m)).tag(m)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.liquidGold)
+                }
+            }
+        }
+        .padding(16)
+        .aurumCard()
     }
 }
 
@@ -366,16 +509,16 @@ struct SanctumAvatarBuilderSheet: View {
                     
                     // Preview
                     ZStack {
-                        Circle()
+                        AuraFrameShape(frame: selectedFrame)
                             .fill(glowColor(selectedGlow).opacity(0.15))
                             .frame(width: 120, height: 120)
                             .blur(radius: 16)
                         
-                        Circle()
+                        AuraFrameShape(frame: selectedFrame)
                             .stroke(glowColor(selectedGlow).opacity(0.6), lineWidth: 3)
                             .frame(width: 96, height: 96)
                         
-                        Circle()
+                        AuraFrameShape(frame: selectedFrame)
                             .fill(Color.mutedAura.opacity(0.6))
                             .frame(width: 88, height: 88)
                         
@@ -554,18 +697,65 @@ struct SanctumShareCardSheet: View {
                 SanctumGoldenCard(data: data)
                     .padding(.horizontal, 16)
                 
-                Text("Screenshot to share your progress")
+                Text("Share your progress with friends")
                     .font(AurumFont.captionGlyph())
                     .foregroundColor(.ashVeil)
                 
-                Spacer()
-                
-                Button("Done") { dismiss() }
+                HStack(spacing: 12) {
+                    Button {
+                        shareCardImage()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.up")
+                            Text("Share")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                     .buttonStyle(AurumGoldButtonStyle())
-                    .padding(.bottom, 32)
+                    
+                    Button("Done") { dismiss() }
+                        .buttonStyle(AurumGhostButtonStyle())
+                }
+                .padding(.horizontal, 16)
+                
+                Spacer()
             }
             .padding(.horizontal, 24)
         }
+    }
+    
+    private func shareCardImage() {
+        let cardView = SanctumGoldenCard(data: data)
+            .frame(width: 340, height: 240)
+        
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = UIScreen.main.scale
+        
+        guard let image = renderer.uiImage else { return }
+        
+        guard let windowScene = UIApplication.shared.connectedScenes
+            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
+              let rootVC = windowScene.windows.first?.rootViewController else {
+            return
+        }
+        
+        var topVC = rootVC
+        while let presented = topVC.presentedViewController {
+            topVC = presented
+        }
+        
+        let activityVC = UIActivityViewController(
+            activityItems: [image],
+            applicationActivities: nil
+        )
+        
+        if let popover = activityVC.popoverPresentationController {
+            popover.sourceView = topVC.view
+            popover.sourceRect = CGRect(x: topVC.view.bounds.midX, y: topVC.view.bounds.midY, width: 0, height: 0)
+            popover.permittedArrowDirections = []
+        }
+        
+        topVC.present(activityVC, animated: true)
     }
 }
 

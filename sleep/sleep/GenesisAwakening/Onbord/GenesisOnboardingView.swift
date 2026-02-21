@@ -12,8 +12,9 @@ struct GenesisOnboardingView: View {
     @State private var selectedFocusGoal: Int = 30
     @State private var selectedSleepTarget: Double = 8.0
     @State private var selectedEmoji: String = "🧘"
+    @State private var selectedRitualTemplates: Set<String> = []
     
-    private let totalPages = 4 // 3 intro + 1 setup
+    private let totalPages = 5 // 3 intro + 1 XP + 1 setup
     
     var body: some View {
         ZStack {
@@ -50,12 +51,16 @@ struct GenesisOnboardingView: View {
                     GenesisSlideThree(appeared: appeared)
                         .tag(2)
                     
+                    GenesisSlideXP(appeared: appeared)
+                        .tag(3)
+                    
                     GenesisSetupSlide(
                         focusGoal: $selectedFocusGoal,
                         sleepTarget: $selectedSleepTarget,
-                        selectedEmoji: $selectedEmoji
+                        selectedEmoji: $selectedEmoji,
+                        selectedRituals: $selectedRitualTemplates
                     )
-                    .tag(3)
+                    .tag(4)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(MotionSensitivity.standardSpring, value: currentPage)
@@ -85,8 +90,13 @@ struct GenesisOnboardingView: View {
         engine.profile.dailyFocusGoalMinutes = selectedFocusGoal
         engine.profile.sleepTargetHours = selectedSleepTarget
         engine.profile.avatarEmoji = selectedEmoji
+        engine.addRitualsFromTemplates(Array(selectedRitualTemplates))
         engine.isOnboardingComplete = true
         engine.refreshStreak()
+        
+        Task {
+            _ = await AurumNotificationManager.shared.requestPermission()
+        }
     }
 }
 
@@ -320,13 +330,77 @@ struct GenesisSlideThree: View {
     }
 }
 
-// MARK: - Setup Slide (Page 4)
+// MARK: - Slide 4: XP & Energy Points
+
+struct GenesisSlideXP: View {
+    
+    let appeared: Bool
+    
+    var body: some View {
+        VStack(spacing: 40) {
+            Spacer()
+            
+            Text("⚡")
+                .font(.system(size: 56))
+                .offset(y: appeared ? 0 : 20)
+                .opacity(appeared ? 1 : 0)
+            
+            VStack(spacing: 16) {
+                Text("Energy Points (XP)")
+                    .font(AurumFont.displayMedium())
+                    .foregroundColor(.liquidGold)
+                
+                Text("Earn XP by completing focus sessions,\nlogging sleep, and doing rituals.\nLevel up to unlock new aura tiers.")
+                    .font(AurumFont.bodyEssence())
+                    .foregroundColor(.ashVeil)
+                    .multilineTextAlignment(.center)
+                
+                Text("In 7 days you'll see your first streak milestone! 🔥")
+                    .font(AurumFont.captionGlyph())
+                    .foregroundColor(.emberGold)
+                    .padding(.top, 8)
+            }
+            .offset(y: appeared ? 0 : 20)
+            .opacity(appeared ? 1 : 0)
+            
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 32)
+    }
+}
+
+// MARK: - Ritual Templates
+
+struct RitualTemplate: Identifiable {
+    let id: String
+    let title: String
+    let emoji: String
+    let duration: Int
+    let category: String
+}
+
+private let ritualTemplates: [RitualTemplate] = [
+    RitualTemplate(id: "meditation", title: "Meditation", emoji: "🧘", duration: 10, category: "Mindfulness"),
+    RitualTemplate(id: "breathing", title: "Breathing", emoji: "🌬️", duration: 5, category: "Mindfulness"),
+    RitualTemplate(id: "gratitude", title: "Gratitude Journal", emoji: "📝", duration: 5, category: "Mindfulness"),
+    RitualTemplate(id: "stretching", title: "Stretching", emoji: "💪", duration: 10, category: "Body"),
+    RitualTemplate(id: "hydration", title: "Hydration Check", emoji: "💧", duration: 2, category: "Body"),
+    RitualTemplate(id: "reading", title: "Reading", emoji: "📚", duration: 20, category: "Growth"),
+    RitualTemplate(id: "journaling", title: "Journaling", emoji: "✍️", duration: 15, category: "Growth"),
+    RitualTemplate(id: "evening-walk", title: "Evening Walk", emoji: "🌙", duration: 15, category: "Recovery"),
+    RitualTemplate(id: "no-screen", title: "No Screen Before Bed", emoji: "📵", duration: 30, category: "Recovery"),
+    RitualTemplate(id: "morning-pages", title: "Morning Pages", emoji: "☀️", duration: 15, category: "Morning")
+]
+
+// MARK: - Setup Slide (Page 5)
 
 struct GenesisSetupSlide: View {
     
     @Binding var focusGoal: Int
     @Binding var sleepTarget: Double
     @Binding var selectedEmoji: String
+    @Binding var selectedRituals: Set<String>
     
     private let emojiOptions = [
         "🧘", "🔥", "⚡", "💎", "🌊", "🌙",
@@ -382,6 +456,74 @@ struct GenesisSetupSlide: View {
                                                 lineWidth: 2
                                             )
                                     )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+                .aurumCard()
+                
+                // Ritual Templates
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Add 2-3 rituals to start")
+                        .font(AurumFont.headlinePulse())
+                        .foregroundColor(.softIvory)
+                    
+                    Text("Quick-add from templates")
+                        .font(AurumFont.bodyEssence())
+                        .foregroundColor(.ashVeil)
+                    
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2),
+                        spacing: 8
+                    ) {
+                        ForEach(ritualTemplates) { template in
+                            Button {
+                                if selectedRituals.contains(template.id) {
+                                    selectedRituals.remove(template.id)
+                                } else if selectedRituals.count < 5 {
+                                    selectedRituals.insert(template.id)
+                                }
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text(template.emoji)
+                                        .font(.system(size: 24))
+                                    
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(template.title)
+                                            .font(AurumFont.bodyEssence())
+                                            .foregroundColor(.softIvory)
+                                            .lineLimit(1)
+                                        
+                                        Text("\(template.duration)m")
+                                            .font(AurumFont.captionGlyph())
+                                            .foregroundColor(.ashVeil)
+                                    }
+                                    
+                                    Spacer()
+                                    
+                                    if selectedRituals.contains(template.id) {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 22))
+                                            .foregroundColor(.liquidGold)
+                                    }
+                                }
+                                .padding(12)
+                                .background(
+                                    selectedRituals.contains(template.id)
+                                        ? Color.liquidGold.opacity(0.15)
+                                        : Color.mutedAura.opacity(0.5)
+                                )
+                                .cornerRadius(10)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(
+                                            selectedRituals.contains(template.id)
+                                                ? Color.liquidGold.opacity(0.5) : Color.clear,
+                                            lineWidth: 1
+                                        )
+                                )
                             }
                             .buttonStyle(.plain)
                         }

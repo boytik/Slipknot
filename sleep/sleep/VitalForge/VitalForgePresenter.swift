@@ -18,9 +18,11 @@ protocol VitalForgePresenting: ObservableObject {
     var showLevelUpCelebration: Bool { get set }
     
     func onAppear()
-    func startFocusRitual()
-    func logSleep(hours: Double)
+    func startFocusRitual(minutes: Int)
+    func logSleep(hours: Double, bedTime: Date?, wakeTime: Date?, quality: Int?)
     func claimEnergyBonus()
+    
+    var sleepTargetHours: Double { get }
 }
 
 // MARK: - Presenter Implementation
@@ -41,6 +43,7 @@ final class VitalForgePresenter: VitalForgePresenting {
     @Published var dailyCompletionRatio: Double = 0
     @Published var canClaimBonus: Bool = true
     @Published var showLevelUpCelebration: Bool = false
+    @Published var weeklySleepData: [SleepChartPoint] = []
     
     // MARK: Dependencies
     
@@ -91,9 +94,38 @@ final class VitalForgePresenter: VitalForgePresenting {
         currentStreak = profile.currentStreak
         longestStreak = profile.longestStreak
         
+        // Weekly sleep chart
+        weeklySleepData = buildWeeklySleepData(from: vault.dailyLogs)
+        
         // Level up detection
         if currentLevel > previousLevel && previousLevel > 0 {
             showLevelUpCelebration = true
+        }
+    }
+    
+    private func buildWeeklySleepData(from logs: [DailyPulseLog]) -> [SleepChartPoint] {
+        let days = AurumDateUtil.last7Days()
+        let dayFormatter = DateFormatter()
+        dayFormatter.dateFormat = "EEE"
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        
+        let maxHours = max(
+            logs.compactMap { $0.effectiveSleepHours }.max() ?? 8,
+            8.0
+        )
+        
+        return days.map { dateStr in
+            let hours = logs.first(where: { $0.date == dateStr })?.effectiveSleepHours ?? 0
+            var dayLabel = dateStr
+            if let date = AurumDateUtil.dateFromString(dateStr) {
+                dayLabel = dayFormatter.string(from: date)
+            }
+            return SleepChartPoint(
+                id: dateStr,
+                dayLabel: dayLabel,
+                hours: hours,
+                maxHours: maxHours
+            )
         }
     }
     
@@ -110,12 +142,16 @@ final class VitalForgePresenter: VitalForgePresenting {
         interactor.refreshDailyState()
     }
     
-    func startFocusRitual() {
-        interactor.logFocusSession(minutes: interactor.vaultEngine.profile.dailyFocusGoalMinutes)
+    func startFocusRitual(minutes: Int) {
+        interactor.logFocusSession(minutes: minutes)
     }
     
-    func logSleep(hours: Double) {
-        interactor.logSleepSession(hours: hours)
+    func logSleep(hours: Double, bedTime: Date?, wakeTime: Date?, quality: Int?) {
+        interactor.logSleepSession(hours: hours, bedTime: bedTime, wakeTime: wakeTime, quality: quality)
+    }
+    
+    var sleepTargetHours: Double {
+        interactor.vaultEngine.profile.sleepTargetHours
     }
     
     func claimEnergyBonus() {
@@ -133,7 +169,7 @@ protocol VitalForgeInteracting {
     
     func refreshDailyState()
     func logFocusSession(minutes: Int)
-    func logSleepSession(hours: Double)
+    func logSleepSession(hours: Double, bedTime: Date?, wakeTime: Date?, quality: Int?)
     func claimDailyBonus() -> Bool
 }
 
@@ -156,8 +192,8 @@ final class VitalForgeInteractor: VitalForgeInteracting {
         vaultEngine.logFocus(minutes: minutes)
     }
     
-    func logSleepSession(hours: Double) {
-        vaultEngine.logSleep(hours: hours)
+    func logSleepSession(hours: Double, bedTime: Date?, wakeTime: Date?, quality: Int?) {
+        vaultEngine.logSleep(hours: hours, bedTime: bedTime, wakeTime: wakeTime, quality: quality)
     }
     
     func claimDailyBonus() -> Bool {

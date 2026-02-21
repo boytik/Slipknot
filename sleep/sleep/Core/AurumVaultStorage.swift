@@ -214,9 +214,12 @@ final class VaultStateEngine: ObservableObject {
     
     // MARK: - Sleep Logging
     
-    func logSleep(hours: Double) {
+    func logSleep(hours: Double, bedTime: Date? = nil, wakeTime: Date? = nil, quality: Int? = nil) {
         ensureTodayLog()
         todayLog.sleepHours = hours
+        todayLog.sleepBedTime = bedTime
+        todayLog.sleepWakeTime = wakeTime
+        todayLog.sleepQuality = quality
         awardXP(EssenceProgression.fullSleepLogXP)
     }
     
@@ -226,6 +229,40 @@ final class VaultStateEngine: ObservableObject {
         ensureTodayLog()
         todayLog.focusMinutes += minutes
         awardXP(EssenceProgression.ritualXP)
+    }
+    
+    // MARK: - Ritual Templates
+    
+    func addRitualsFromTemplates(_ templateIds: [String]) {
+        let templateMap: [String: (title: String, duration: Int)] = [
+            "meditation": ("Meditation", 10),
+            "breathing": ("Breathing", 5),
+            "gratitude": ("Gratitude Journal", 5),
+            "stretching": ("Stretching", 10),
+            "hydration": ("Hydration Check", 2),
+            "reading": ("Reading", 20),
+            "journaling": ("Journaling", 15),
+            "evening-walk": ("Evening Walk", 15),
+            "no-screen": ("No Screen Before Bed", 30),
+            "morning-pages": ("Morning Pages", 15)
+        ]
+        
+        for id in templateIds {
+            guard let template = templateMap[id] else { continue }
+            var ritual = RitualGlyph.templateGlyph
+            ritual.title = template.title
+            ritual.durationMinutes = template.duration
+            ritual.frequency = .daily
+            ritual.energyReward = 20
+            ritual.auraTier = .bronze
+            ritual.difficultyMultiplier = 1.0
+            ritual.completionCount = 0
+            ritual.isActive = true
+            ritual.id = UUID()
+            ritual.createdAt = Date()
+            vault.rituals.append(ritual)
+        }
+        persist()
     }
     
     // MARK: - Ritual Completion
@@ -291,6 +328,16 @@ final class VaultStateEngine: ObservableObject {
     func resetVault() {
         vault = storage.purgeVault()
         todayLog = DailyPulseLog.emptyLog(for: AurumDateUtil.todayString())
+    }
+    
+    // MARK: - Notification Settings
+    
+    var notificationSettings: AurumNotificationSettings {
+        get { vault.notificationSettings }
+        set {
+            vault.notificationSettings = newValue
+            persist()
+        }
     }
     
     // MARK: - Onboarding

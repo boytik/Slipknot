@@ -17,6 +17,7 @@ final class VitalForgeViewModel: ObservableObject {
     @Published var longestStreak: Int = 0
     @Published var todayEnergyPoints: Int = 0
     @Published var canClaimBonus: Bool = true
+    @Published var weeklySleepData: [SleepChartPoint] = []
     
     // MARK: - UI State
     
@@ -25,6 +26,9 @@ final class VitalForgeViewModel: ObservableObject {
     @Published var showLevelUpBurst: Bool = false
     @Published var showBonusConfirmation: Bool = false
     @Published var sleepInputHours: Double = 8.0
+    @Published var sleepBedTime: Date = Date()
+    @Published var sleepWakeTime: Date = Date()
+    @Published var sleepQuality: Int = 3
     
     // MARK: - Sheet Navigation
     
@@ -79,6 +83,9 @@ final class VitalForgeViewModel: ObservableObject {
         presenter.$canClaimBonus
             .assign(to: &$canClaimBonus)
         
+        presenter.$weeklySleepData
+            .assign(to: &$weeklySleepData)
+        
         presenter.$showLevelUpCelebration
             .receive(on: DispatchQueue.main)
             .sink { [weak self] show in
@@ -108,19 +115,47 @@ final class VitalForgeViewModel: ObservableObject {
         showFocusSheet = true
     }
     
-    func confirmFocusRitual() {
-        presenter.startFocusRitual()
+    func confirmFocusRitual(minutes: Int) {
+        presenter.startFocusRitual(minutes: minutes)
         showFocusSheet = false
     }
     
     func tapLogSleep() {
+        // Default: bed 23:00, wake 7:00 (8h)
+        let cal = Calendar.current
+        var bed = cal.startOfDay(for: Date())
+        bed = cal.date(bySettingHour: 23, minute: 0, second: 0, of: bed) ?? bed
+        var wake = cal.startOfDay(for: Date())
+        wake = cal.date(bySettingHour: 7, minute: 0, second: 0, of: wake) ?? wake
+        wake = cal.date(byAdding: .day, value: 1, to: wake) ?? wake
+        
+        sleepBedTime = bed
+        sleepWakeTime = wake
         sleepInputHours = 8.0
+        sleepQuality = 3
         showSleepSheet = true
     }
     
     func confirmSleepLog() {
-        presenter.logSleep(hours: sleepInputHours)
+        // Calculate hours from bed/wake times
+        var wake = sleepWakeTime
+        if wake < sleepBedTime {
+            wake = Calendar.current.date(byAdding: .day, value: 1, to: wake) ?? wake
+        }
+        let interval = wake.timeIntervalSince(sleepBedTime)
+        let hours = max(0, min(14, interval / 3600.0))
+        
+        presenter.logSleep(
+            hours: hours,
+            bedTime: sleepBedTime,
+            wakeTime: sleepWakeTime,
+            quality: sleepQuality
+        )
         showSleepSheet = false
+    }
+    
+    var sleepTargetHours: Double {
+        presenter.sleepTargetHours
     }
     
     func tapClaimEnergyBonus() {
@@ -178,12 +213,5 @@ final class VitalForgeViewModel: ObservableObject {
             return "\(Int(sleepInputHours))h"
         }
         return String(format: "%.1fh", sleepInputHours)
-    }
-    
-    func adjustSleep(by delta: Double) {
-        let newValue = sleepInputHours + delta
-        if newValue >= 1.0 && newValue <= 14.0 {
-            sleepInputHours = newValue
-        }
     }
 }

@@ -33,6 +33,14 @@ struct VitalForgeView: View {
                         longestStreak: viewModel.longestStreak
                     )
                     
+                    // Weekly Sleep Chart
+                    if !viewModel.weeklySleepData.isEmpty {
+                        VitalForgeSleepChart(
+                            data: viewModel.weeklySleepData,
+                            targetHours: viewModel.sleepTargetHours
+                        )
+                    }
+                    
                     // Quick Action Trinity
                     AurumSectionHeader(title: "Daily Pulse")
                     
@@ -73,18 +81,20 @@ struct VitalForgeView: View {
         .sheet(isPresented: $viewModel.showSleepSheet) {
             VitalForgeSleepSheet(
                 sleepHours: $viewModel.sleepInputHours,
-                displayText: viewModel.sleepDisplayText,
-                onAdjust: viewModel.adjustSleep,
+                sleepBedTime: $viewModel.sleepBedTime,
+                sleepWakeTime: $viewModel.sleepWakeTime,
+                sleepQuality: $viewModel.sleepQuality,
+                sleepTargetHours: viewModel.sleepTargetHours,
                 onConfirm: viewModel.confirmSleepLog
             )
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $viewModel.showFocusSheet) {
             VitalForgeFocusSheet(
-                onConfirm: viewModel.confirmFocusRitual
+                onComplete: viewModel.confirmFocusRitual
             )
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -201,6 +211,61 @@ struct VitalForgeActionTrinity: View {
     }
 }
 
+// MARK: - Weekly Sleep Chart
+
+struct VitalForgeSleepChart: View {
+    
+    let data: [SleepChartPoint]
+    let targetHours: Double
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            AurumSectionHeader(title: "Sleep This Week")
+            
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(data) { point in
+                    VStack(spacing: 6) {
+                        ZStack(alignment: .bottom) {
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color.mutedAura)
+                                .frame(width: 28, height: 80)
+                            
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(
+                                    point.hours >= targetHours && targetHours > 0
+                                        ? LinearGradient(colors: [Color.vitalGreen], startPoint: .leading, endPoint: .trailing)
+                                        : AurumGradients.goldShimmer
+                                )
+                                .frame(
+                                    width: 28,
+                                    height: max(4, 80 * point.fillRatio)
+                                )
+                        }
+                        .frame(height: 80)
+                        
+                        Text(point.hours > 0 ? String(format: "%.1f", point.hours) : "—")
+                            .font(AurumFont.microGlyph())
+                            .foregroundColor(point.hours > 0 ? .liquidGold : .ashVeil)
+                        
+                        Text(point.dayLabel)
+                            .font(AurumFont.microGlyph())
+                            .foregroundColor(.ashVeil)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            
+            if targetHours > 0 {
+                Text("Goal: \(String(format: "%.1f", targetHours))h · Green = goal met")
+                    .font(AurumFont.microGlyph())
+                    .foregroundColor(.ashVeil)
+            }
+        }
+        .padding(16)
+        .aurumCard()
+    }
+}
+
 // MARK: - Level Progress Card
 
 struct VitalForgeLevelCard: View {
@@ -277,155 +342,390 @@ struct VitalForgeLevelCard: View {
 struct VitalForgeSleepSheet: View {
     
     @Binding var sleepHours: Double
-    let displayText: String
-    let onAdjust: (Double) -> Void
+    @Binding var sleepBedTime: Date
+    @Binding var sleepWakeTime: Date
+    @Binding var sleepQuality: Int
+    let sleepTargetHours: Double
     let onConfirm: () -> Void
     
+    @Environment(\.dismiss) private var dismiss
+    
+    private static let qualityEmojis = ["😴", "😐", "🙂", "😊", "✨"]
+    
+    var body: some View {
+        ZStack {
+            Color.midnightCarbon.ignoresSafeArea()
+            
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 24) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.ashVeil.opacity(0.3))
+                        .frame(width: 40, height: 5)
+                        .padding(.top, 12)
+                    
+                    Text("Log Sleep")
+                        .font(AurumFont.headlinePulse())
+                        .foregroundColor(.softIvory)
+                    
+                    Text("🌙")
+                        .font(.system(size: 40))
+                    
+                    // Bed time
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Went to bed")
+                            .font(AurumFont.captionGlyph())
+                            .foregroundColor(.ashVeil)
+                        
+                        DatePicker("", selection: $sleepBedTime, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.compact)
+                            .labelsHidden()
+                            .colorScheme(.dark)
+                            .accentColor(.liquidGold)
+                    }
+                    .padding(14)
+                    .aurumCard()
+                    
+                    // Wake time
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Woke up")
+                            .font(AurumFont.captionGlyph())
+                            .foregroundColor(.ashVeil)
+                        
+                        DatePicker("", selection: $sleepWakeTime, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.compact)
+                            .labelsHidden()
+                            .colorScheme(.dark)
+                            .accentColor(.liquidGold)
+                    }
+                    .padding(14)
+                    .aurumCard()
+                    
+                    // Duration (auto-calculated)
+                    HStack {
+                        Text("Duration")
+                            .font(AurumFont.bodyEssence())
+                            .foregroundColor(.ashVeil)
+                        
+                        Spacer()
+                        
+                        Text(sleepDurationText)
+                            .font(AurumFont.statValue())
+                            .foregroundColor(.liquidGold)
+                    }
+                    .padding(14)
+                    .aurumCard()
+                    
+                    // Sleep goal indicator
+                    if sleepTargetHours > 0 {
+                        HStack {
+                            Text("Your goal: \(String(format: "%.1f", sleepTargetHours))h")
+                                .font(AurumFont.captionGlyph())
+                                .foregroundColor(.ashVeil)
+                            
+                            Spacer()
+                            
+                            Text(sleepGoalStatus)
+                                .font(AurumFont.microGlyph())
+                                .foregroundColor(sleepGoalMet ? .vitalGreen : .cautiousAmber)
+                        }
+                        .padding(12)
+                        .background(Color.mutedAura.opacity(0.3))
+                        .cornerRadius(12)
+                    }
+                    
+                    // Quality
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Sleep quality")
+                            .font(AurumFont.captionGlyph())
+                            .foregroundColor(.ashVeil)
+                        
+                        HStack(spacing: 12) {
+                            ForEach(1...5, id: \.self) { star in
+                                Button {
+                                    sleepQuality = star
+                                } label: {
+                                    Text(Self.qualityEmojis[star - 1])
+                                        .font(.system(size: 32))
+                                        .opacity(sleepQuality >= star ? 1 : 0.4)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .aurumCard()
+                    
+                    Spacer(minLength: 20)
+                    
+                    Button("Save & Earn +\(EssenceProgression.fullSleepLogXP) XP") {
+                        onConfirm()
+                        dismiss()
+                    }
+                    .buttonStyle(AurumGoldButtonStyle())
+                    
+                    Button("Cancel") { dismiss() }
+                        .font(AurumFont.bodyEssence())
+                        .foregroundColor(.ashVeil)
+                        .padding(.bottom, 24)
+                }
+                .padding(.horizontal, 24)
+            }
+        }
+    }
+    
+    private var sleepDurationText: String {
+        let hours = calculatedSleepHours
+        if hours.truncatingRemainder(dividingBy: 1) == 0 {
+            return "\(Int(hours))h"
+        }
+        return String(format: "%.1fh", hours)
+    }
+    
+    private var calculatedSleepHours: Double {
+        var bed = sleepBedTime
+        var wake = sleepWakeTime
+        if wake < bed {
+            wake = Calendar.current.date(byAdding: .day, value: 1, to: wake) ?? wake
+        }
+        let interval = wake.timeIntervalSince(bed)
+        return max(0, min(14, interval / 3600.0))
+    }
+    
+    private var sleepGoalMet: Bool {
+        calculatedSleepHours >= sleepTargetHours
+    }
+    
+    private var sleepGoalStatus: String {
+        if sleepGoalMet {
+            return "Goal met ✓"
+        }
+        let diff = sleepTargetHours - calculatedSleepHours
+        return String(format: "%.1fh to goal", diff)
+    }
+}
+
+// MARK: - Focus Ritual Sheet (Timer)
+
+struct VitalForgeFocusSheet: View {
+    
+    let onComplete: (Int) -> Void
+    
+    @StateObject private var focusTimer = AurumFocusTimer()
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
         ZStack {
             Color.midnightCarbon.ignoresSafeArea()
             
-            VStack(spacing: 28) {
-                // Handle area
+            VStack(spacing: 24) {
                 RoundedRectangle(cornerRadius: 3)
                     .fill(Color.ashVeil.opacity(0.3))
                     .frame(width: 40, height: 5)
                     .padding(.top, 12)
                 
-                Text("Log Sleep")
-                    .font(AurumFont.headlinePulse())
-                    .foregroundColor(.softIvory)
-                
-                Text("🌙")
-                    .font(.system(size: 48))
-                
-                // Hours display
-                HStack(spacing: 24) {
-                    Button {
-                        onAdjust(-0.5)
-                    } label: {
-                        Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 36))
-                            .foregroundColor(.liquidGold)
-                    }
-                    
-                    Text(displayText)
-                        .font(AurumFont.statValue())
-                        .foregroundColor(.softIvory)
-                        .frame(minWidth: 90, alignment: .center)
-                    
-                    Button {
-                        onAdjust(0.5)
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 36))
-                            .foregroundColor(.liquidGold)
-                    }
+                switch focusTimer.phase {
+                case .idle:
+                    focusSetupView
+                case .running(let rem, let tot, let paused), .breakTime(let rem, let tot, let paused):
+                    focusCountdownView(remaining: rem, total: tot, isPaused: paused, isBreak: focusTimer.phase.isBreak)
+                case .completed(let minutes):
+                    focusCompletedView(minutes: minutes)
                 }
-                
-                Text("hours of rest")
-                    .font(AurumFont.captionGlyph())
-                    .foregroundColor(.ashVeil)
                 
                 Spacer()
-                
-                // Confirm
-                Button("Save & Earn +\(EssenceProgression.fullSleepLogXP) XP") {
-                    onConfirm()
-                    dismiss()
-                }
-                .buttonStyle(AurumGoldButtonStyle())
-                
-                // Cancel
-                Button("Cancel") {
-                    dismiss()
-                }
-                .font(AurumFont.bodyEssence())
-                .foregroundColor(.ashVeil)
-                .padding(.bottom, 16)
             }
             .padding(.horizontal, 24)
         }
     }
-}
-
-// MARK: - Focus Ritual Sheet
-
-struct VitalForgeFocusSheet: View {
     
-    let onConfirm: () -> Void
+    // MARK: - Setup View
     
-    @Environment(\.dismiss) private var dismiss
-    @State private var breatheScale: CGFloat = 0.8
-    
-    var body: some View {
-        ZStack {
-            Color.midnightCarbon.ignoresSafeArea()
+    private var focusSetupView: some View {
+        VStack(spacing: 24) {
+            Text("Focus Ritual")
+                .font(AurumFont.headlinePulse())
+                .foregroundColor(.softIvory)
             
-            VStack(spacing: 28) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.ashVeil.opacity(0.3))
-                    .frame(width: 40, height: 5)
-                    .padding(.top, 12)
+            Text("Choose duration · XP awarded on completion")
+                .font(AurumFont.captionGlyph())
+                .foregroundColor(.ashVeil)
+            
+            // Duration picker
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Duration")
+                    .font(AurumFont.captionGlyph())
+                    .foregroundColor(.ashVeil)
                 
-                Text("Focus Ritual")
-                    .font(AurumFont.headlinePulse())
-                    .foregroundColor(.softIvory)
-                
-                // Breathing circle
-                ZStack {
-                    Circle()
-                        .fill(Color.liquidGold.opacity(0.08))
-                        .frame(width: 120, height: 120)
-                        .scaleEffect(breatheScale)
-                    
-                    Circle()
-                        .stroke(Color.liquidGold.opacity(0.3), lineWidth: 2)
-                        .frame(width: 120, height: 120)
-                        .scaleEffect(breatheScale)
-                    
-                    Text("🧘")
-                        .font(.system(size: 44))
-                }
-                .onAppear {
-                    guard !MotionSensitivity.prefersReducedMotion else { return }
-                    withAnimation(
-                        .easeInOut(duration: 3.0)
-                        .repeatForever(autoreverses: true)
-                    ) {
-                        breatheScale = 1.15
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(AurumFocusTimer.durationOptions, id: \.self) { mins in
+                            Button {
+                                focusTimer.selectedDurationMinutes = mins
+                            } label: {
+                                Text("\(mins)m")
+                                    .font(AurumFont.bodyEssenceBold())
+                                    .foregroundColor(
+                                        focusTimer.selectedDurationMinutes == mins
+                                            ? .obsidianDepth : .softIvory
+                                    )
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .background(
+                                        focusTimer.selectedDurationMinutes == mins
+                                            ? AurumGradients.goldShimmer
+                                            : LinearGradient(
+                                                colors: [Color.mutedAura.opacity(0.5)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                    )
+                                    .cornerRadius(12)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
-                
-                VStack(spacing: 8) {
-                    Text("Take a moment to center yourself")
-                        .font(AurumFont.bodyEssence())
-                        .foregroundColor(.ashVeil)
+            }
+            
+            // Pomodoro toggle
+            Button {
+                focusTimer.isPomodoroMode.toggle()
+            } label: {
+                HStack {
+                    Text("🍅")
+                        .font(.system(size: 24))
                     
-                    Text("+\(EssenceProgression.ritualXP) XP")
-                        .font(AurumFont.xpCounter())
-                        .foregroundColor(.liquidGold)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Pomodoro Mode")
+                            .font(AurumFont.bodyEssenceBold())
+                            .foregroundColor(.softIvory)
+                        
+                        Text("25 min focus + 5 min break")
+                            .font(AurumFont.microGlyph())
+                            .foregroundColor(.ashVeil)
+                    }
+                    
+                    Spacer()
+                    
+                    Image(systemName: focusTimer.isPomodoroMode ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 24))
+                        .foregroundColor(focusTimer.isPomodoroMode ? .liquidGold : .ashVeil)
+                }
+                .padding(16)
+                .aurumCard()
+            }
+            .buttonStyle(.plain)
+            
+            Text("+\(focusTimer.isPomodoroMode ? EssenceProgression.ritualXP : EssenceProgression.ritualXP) XP on completion")
+                .font(AurumFont.xpCounter())
+                .foregroundColor(.liquidGold)
+            
+            Button("Start Focus") {
+                focusTimer.start()
+            }
+            .buttonStyle(AurumGoldButtonStyle())
+            
+            Button("Cancel") { dismiss() }
+                .font(AurumFont.bodyEssence())
+                .foregroundColor(.ashVeil)
+        }
+    }
+    
+    // MARK: - Countdown View
+    
+    private func focusCountdownView(remaining: Int, total: Int, isPaused: Bool, isBreak: Bool) -> some View {
+        VStack(spacing: 24) {
+            Text(isBreak ? "Break Time" : "Focus")
+                .font(AurumFont.headlinePulse())
+                .foregroundColor(.softIvory)
+            
+            ZStack {
+                // Track
+                Circle()
+                    .stroke(Color.mutedAura, lineWidth: 10)
+                    .frame(width: 200, height: 200)
+                
+                // Progress ring
+                Circle()
+                    .trim(from: 0, to: total > 0 ? CGFloat(remaining) / CGFloat(total) : 0)
+                    .stroke(
+                        isBreak ? LinearGradient(colors: [Color.vitalGreen], startPoint: .leading, endPoint: .trailing) : AurumGradients.goldShimmer,
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                    )
+                    .frame(width: 200, height: 200)
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 1), value: remaining)
+                
+                VStack(spacing: 4) {
+                    Text(formatTime(remaining))
+                        .font(.system(size: 44, weight: .bold, design: .monospaced))
+                        .foregroundColor(.softIvory)
+                    
+                    Text(isPaused ? "Paused" : (isBreak ? "Relax" : "Stay focused"))
+                        .font(AurumFont.captionGlyph())
+                        .foregroundColor(.ashVeil)
+                }
+            }
+            
+            HStack(spacing: 16) {
+                if isPaused {
+                    Button("Resume") {
+                        focusTimer.resume()
+                    }
+                    .buttonStyle(AurumGoldButtonStyle())
+                } else {
+                    Button("Pause") {
+                        focusTimer.pause()
+                    }
+                    .buttonStyle(AurumGhostButtonStyle())
                 }
                 
-                Spacer()
-                
-                Button("Complete Ritual") {
-                    onConfirm()
-                    dismiss()
-                }
-                .buttonStyle(AurumGoldButtonStyle())
-                
-                Button("Not Now") {
+                Button("Stop") {
+                    focusTimer.stop()
                     dismiss()
                 }
                 .font(AurumFont.bodyEssence())
                 .foregroundColor(.ashVeil)
-                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 24)
         }
+    }
+    
+    // MARK: - Completed View
+    
+    private func focusCompletedView(minutes: Int) -> some View {
+        VStack(spacing: 24) {
+            Text("✨")
+                .font(.system(size: 64))
+            
+            Text("Focus Complete!")
+                .font(AurumFont.headlinePulse())
+                .foregroundColor(.softIvory)
+            
+            Text("+\(EssenceProgression.ritualXP) XP earned")
+                .font(AurumFont.xpCounter())
+                .foregroundColor(.liquidGold)
+            
+            Button("Done") {
+                onComplete(minutes)
+                dismiss()
+            }
+            .buttonStyle(AurumGoldButtonStyle())
+        }
+    }
+    
+    private func formatTime(_ seconds: Int) -> String {
+        let m = seconds / 60
+        let s = seconds % 60
+        return String(format: "%d:%02d", m, s)
+    }
+}
+
+// MARK: - Phase Helper
+
+extension FocusTimerPhase {
+    var isBreak: Bool {
+        if case .breakTime = self { return true }
+        return false
     }
 }
 

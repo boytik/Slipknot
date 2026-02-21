@@ -190,6 +190,95 @@ struct AurumGhostButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Aura Frame Shapes
+
+struct AuraFrameShape: Shape {
+    let frame: AuraFrameGlyph
+    
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let size = min(rect.width, rect.height) / 2
+        
+        switch frame {
+        case .circle:
+            return Path(ellipseIn: rect)
+        case .hexagon:
+            return hexagonPath(center: center, radius: size)
+        case .diamond:
+            return diamondPath(center: center, size: size)
+        case .shield:
+            return shieldPath(in: rect)
+        case .flame:
+            return flamePath(center: center, size: size)
+        }
+    }
+    
+    private func hexagonPath(center: CGPoint, radius: CGFloat) -> Path {
+        var path = Path()
+        for i in 0..<6 {
+            let angle = CGFloat(i) * .pi / 3 - .pi / 6
+            let point = CGPoint(
+                x: center.x + radius * cos(angle),
+                y: center.y + radius * sin(angle)
+            )
+            if i == 0 { path.move(to: point) }
+            else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
+    }
+    
+    private func diamondPath(center: CGPoint, size: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: center.x, y: center.y - size))
+        path.addLine(to: CGPoint(x: center.x + size, y: center.y))
+        path.addLine(to: CGPoint(x: center.x, y: center.y + size))
+        path.addLine(to: CGPoint(x: center.x - size, y: center.y))
+        path.closeSubpath()
+        return path
+    }
+    
+    private func shieldPath(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: w / 2, y: 0))
+        path.addLine(to: CGPoint(x: w, y: h * 0.25))
+        path.addLine(to: CGPoint(x: w, y: h))
+        path.addLine(to: CGPoint(x: 0, y: h))
+        path.addLine(to: CGPoint(x: 0, y: h * 0.25))
+        path.closeSubpath()
+        return path
+    }
+    
+    private func flamePath(center: CGPoint, size: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: center.x, y: center.y - size))
+        path.addCurve(
+            to: CGPoint(x: center.x + size * 0.6, y: center.y),
+            control1: CGPoint(x: center.x + size * 0.3, y: center.y - size * 0.5),
+            control2: CGPoint(x: center.x + size * 0.5, y: center.y - size * 0.2)
+        )
+        path.addCurve(
+            to: CGPoint(x: center.x, y: center.y + size),
+            control1: CGPoint(x: center.x + size * 0.4, y: center.y + size * 0.3),
+            control2: CGPoint(x: center.x + size * 0.2, y: center.y + size * 0.8)
+        )
+        path.addCurve(
+            to: CGPoint(x: center.x - size * 0.6, y: center.y),
+            control1: CGPoint(x: center.x - size * 0.2, y: center.y + size * 0.8),
+            control2: CGPoint(x: center.x - size * 0.4, y: center.y + size * 0.3)
+        )
+        path.addCurve(
+            to: CGPoint(x: center.x, y: center.y - size),
+            control1: CGPoint(x: center.x - size * 0.5, y: center.y - size * 0.2),
+            control2: CGPoint(x: center.x - size * 0.3, y: center.y - size * 0.5)
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
 // MARK: - Reduce Motion Helper
 
 struct MotionSensitivity {

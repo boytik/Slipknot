@@ -276,18 +276,19 @@ struct AurumTextField: View {
     let placeholder: String
     @Binding var text: String
     var icon: String? = nil
+    var font: Font = AurumFont.bodyEssence()
     
     var body: some View {
         HStack(spacing: 10) {
             if let icon = icon {
                 Image(systemName: icon)
-                    .font(.system(size: 16))
+                    .font(.system(size: 18))
                     .foregroundColor(.ashVeil)
                     .frame(width: 24)
             }
             
             TextField(placeholder, text: $text)
-                .font(AurumFont.bodyEssence())
+                .font(font)
                 .foregroundColor(.softIvory)
         }
         .padding(14)
@@ -309,11 +310,13 @@ struct AurumValueStepper: View {
     var range: ClosedRange<Int> = 1...120
     var step: Int = 5
     var unit: String = "min"
+    var titleFont: Font = AurumFont.bodyEssence()
+    var valueFont: Font = AurumFont.xpCounter()
     
     var body: some View {
         HStack {
             Text(title)
-                .font(AurumFont.bodyEssence())
+                .font(titleFont)
                 .foregroundColor(.softIvory)
             
             Spacer()
@@ -331,7 +334,7 @@ struct AurumValueStepper: View {
                 .disabled(value <= range.lowerBound)
                 
                 Text("\(value) \(unit)")
-                    .font(AurumFont.xpCounter())
+                    .font(valueFont)
                     .foregroundColor(.softIvory)
                     .frame(minWidth: 70, alignment: .center)
                 

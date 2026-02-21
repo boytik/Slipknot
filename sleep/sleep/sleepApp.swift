@@ -45,6 +45,15 @@ struct AurumRootView: View {
         .onAppear {
             beginAwakening()
         }
+        .onChange(of: engine.vault.onboardingComplete) { complete in
+            if complete && appPhase == .onboarding {
+                engine.refreshStreak()
+                engine.ensureTodayLog()
+                withAnimation(.easeInOut(duration: 0.6)) {
+                    appPhase = .alive
+                }
+            }
+        }
     }
     
     // MARK: - Awakening Sequence
